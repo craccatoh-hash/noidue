@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Noi due">
 <title>Noi due</title>
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="luci" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -20,17 +20,20 @@
 </div>
 <div id="cornice"><canvas id="foglio" width="1000" height="1000" hidden></canvas></div>
 <div id="tools" hidden>
-  <div id="attrezzi"><button data-t="penna" class=on>✏️ Penna</button><button data-t="evidenziatore">🖍️ Evidenzia</button><button data-t="riempi">🪣 Riempi</button><button data-t="gomma">🧽 Gomma</button><button data-t="❤️">❤️</button><button data-t="⭐">⭐</button><button data-t="🎄">🎄</button><button id="undo">↩️ Annulla</button><input id="libero" type="color" value="#1d2a4d" aria-label="Altro colore"></div>
+  <div id="attrezzi"><button data-t="penna" class=on>✏️ Penna</button><button data-t="evidenziatore">🖍️ Evidenzia</button><button data-t="testo">🔤 Testo</button><button data-t="riempi">🪣 Riempi</button><button data-t="gomma">🧽 Gomma</button><button data-t="❤️">❤️</button><button data-t="⭐">⭐</button><button data-t="🎄">🎄</button><button id="undo">↩️ Annulla</button><label class="tav">🎨 Tavolozza<input id="libero" type="color" value="#1d2a4d"></label></div>
+  <input id="testo" placeholder="Scrivi qui, poi tocca il foglio" maxlength="60" hidden>
   <div id="colori"></div>
   <input id="size" type="range" min="3" max="50" value="10" aria-label="Spessore">
   <button id="send">Invia 🎁</button>
   <div class="riga">
     <button id="foto">Aggiungi foto</button>
+    <button id="mostra">Le nostre foto</button>
     <button id="clear">Cancella tutto</button>
   </div>
+  <div id="galleria" hidden></div>
   <input id="file" type="file" accept="image/*" multiple hidden>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

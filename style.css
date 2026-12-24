@@ -35,3 +35,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff}
 #colori{flex-wrap:wrap;gap:6px}
 .c{width:34px;height:34px}
 .c::before{left:11px}
+.tav{display:flex;align-items:center;gap:6px;background:var(--neve);color:var(--notte);border-radius:999px;padding:4px 12px;font-size:15px}
+#libero{border:0}
+#galleria{display:grid;align-items:start;grid-template-columns:repeat(3,1fr);gap:8px}
+#galleria img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
+#galleria::before{display:none}
+#galleria p{grid-column:1/-1;margin:0;text-align:center}

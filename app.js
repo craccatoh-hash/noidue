@@ -22,6 +22,7 @@ for (const c of ["#1d2a4d","#c8102e","#f5a524","#ffe23a","#30a46c","#3b82f6","#8
 let tool = "penna";
 document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
   tool = b.dataset.t;
+  $("testo").hidden = tool !== "testo";
   document.querySelector("[data-t].on").classList.remove("on"); b.classList.add("on");
 });
 $("libero").oninput = e => { color = e.target.value; document.querySelector(".c.on")?.classList.remove("on"); };
@@ -53,6 +54,10 @@ function draw(g, s) {
   if (s.t === "riempi") return fill(g, s.p[0], s.c);
   if (s.t === "adesivo") {
     g.font = s.w * 6 + 40 + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
+    return g.fillText(s.e, ...s.p[0]);
+  }
+  if (s.t === "testo") {
+    g.font = `800 ${s.w * 3 + 30}px Nunito, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = s.c;
     return g.fillText(s.e, ...s.p[0]);
   }
   g.save();
@@ -90,6 +95,11 @@ const add = s => { pending.push(s); keep(); redraw(); };
 cv.onpointerdown = e => {
   if (current || sending) return;
   const w = +$("size").value, p = [pos(e)];
+  if (tool === "testo") {
+    const e = $("testo").value.trim();
+    if (!e) return $("testo").focus();
+    add({ t: tool, e, c: color, w, p }); $("testo").value = ""; return;
+  }
   if (tool === "riempi") return add({ t: tool, c: color, p });
   if (["❤️", "⭐", "🎄"].includes(tool)) return add({ t: "adesivo", e: tool, w, p });
   cv.setPointerCapture(e.pointerId);
@@ -131,10 +141,35 @@ $("file").onchange = async () => {
       const { error } = await db.storage.from("foglio").upload("foto/" + crypto.randomUUID() + ".jpg", b, { contentType: "image/jpeg" });
       if (error) throw error;
     }
-    alert("Foto caricate");
+    alert("Foto caricate"); if (!$("galleria").hidden) await gallery();
   } catch (e) { alert("Foto non caricata: " + e.message); }
   $("foto").textContent = "Aggiungi foto"; $("file").value = "";
 };
+
+async function gallery() {
+  const box = $("galleria"), bucket = db.storage.from("foglio");
+  const { data, error } = await bucket.list("foto", { limit: 100 });
+  if (error) return alert(error.message);
+  const names = data.filter(f => f.name.endsWith(".jpg")).map(f => "foto/" + f.name);
+  const info = document.createElement("p");
+  info.textContent = names.length ? "Tocca una foto per eliminarla" : "Non ci sono foto";
+  box.replaceChildren(info);
+  if (!names.length) return;
+  const { data: links, error: err } = await bucket.createSignedUrls(names, 600);
+  if (err) return alert(err.message);
+  links.forEach((l, i) => {
+    const img = document.createElement("img");
+    img.src = l.signedUrl; img.alt = "Foto " + (i + 1);
+    img.onclick = async () => {
+      if (!confirm("Eliminare questa foto per tutti e due?")) return;
+      const { error } = await bucket.remove([names[i]]);
+      if (error) return alert(error.message);
+      gallery();
+    };
+    box.append(img);
+  });
+}
+$("mostra").onclick = () => { $("galleria").hidden = !$("galleria").hidden; if (!$("galleria").hidden) gallery(); };
 
 for (let i = 0; i < 25; i++) {
   const n = document.createElement("span");
