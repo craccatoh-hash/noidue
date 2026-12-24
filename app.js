@@ -15,7 +15,7 @@ for (const c of ["#1d2a4d","#c8102e","#f5a524","#ffe23a","#30a46c","#3b82f6","#8
   b.className = "c" + (c === color ? " on" : "");
   b.style.setProperty("--c", c);
   b.setAttribute("aria-label", "Colore " + c);
-  b.onclick = () => { color = c; document.querySelector(".c.on").classList.remove("on"); b.classList.add("on"); };
+  b.onclick = () => { color = c; document.querySelector(".c.on")?.classList.remove("on"); b.classList.add("on"); };
   $("colori").append(b);
 }
 
@@ -77,7 +77,7 @@ async function load() {
   const all = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from("strokes").select("data").order("id").range(from, from + 999);
-    if (error) return alert("Non riesco a caricare il foglio: " + error.message);
+    if (error) return avviso("Non riesco a caricare il foglio: " + error.message);
     all.push(...data.map(r => r.data));
     if (data.length < 1000) break;
   }
@@ -87,7 +87,7 @@ async function load() {
 async function snapshot() {
   const b = await new Promise(r => cv.toBlob(r, "image/png"));
   const { error } = await db.storage.from("foglio").upload("disegno.png", b, { upsert: true, contentType: "image/png", cacheControl: "0" });
-  if (error) alert("Immagine per il widget non salvata: " + error.message);
+  if (error) avviso("Immagine per il widget non salvata: " + error.message);
 }
 
 const pos = e => { const r = cv.getBoundingClientRect(); const f = v => Math.max(0, Math.min(999, Math.round(v))); return [f((e.clientX - r.left) * 1000 / r.width), f((e.clientY - r.top) * 1000 / r.height)]; };
@@ -116,14 +116,14 @@ $("send").onclick = async () => {
   if (sending || current || !pending.length) return;
   sending = true; $("send").textContent = "Invio...";
   const { error } = await db.from("strokes").insert(pending.map(s => ({ data: s })));
-  if (error) alert("Non inviato: " + error.message);
+  if (error) avviso("Non inviato: " + error.message);
   else { pending = []; keep(); await load(); await snapshot(); }
   sending = false; $("send").textContent = "Invia 🎁";
 };
 $("clear").onclick = async () => {
-  if (sending || !confirm("Cancellare il foglio per tutti e due?")) return;
+  if (sending || !await chiedi("Cancellare il foglio per tutti e due?")) return;
   const { error } = await db.from("strokes").delete().gt("id", 0);
-  if (error) return alert(error.message);
+  if (error) return avviso(error.message);
   pending = []; keep(); await load(); await snapshot();
 };
 
@@ -141,29 +141,29 @@ $("file").onchange = async () => {
       const { error } = await db.storage.from("foglio").upload("foto/" + crypto.randomUUID() + ".jpg", b, { contentType: "image/jpeg" });
       if (error) throw error;
     }
-    alert("Foto caricate"); if (!$("galleria").hidden) await gallery();
-  } catch (e) { alert("Foto non caricata: " + e.message); }
+    avviso("Foto caricate"); if (!$("galleria").hidden) await gallery();
+  } catch (e) { avviso("Foto non caricata: " + e.message); }
   $("foto").textContent = "Aggiungi foto"; $("file").value = "";
 };
 
 async function gallery() {
   const box = $("galleria"), bucket = db.storage.from("foglio");
   const { data, error } = await bucket.list("foto", { limit: 100 });
-  if (error) return alert(error.message);
+  if (error) return avviso(error.message);
   const names = data.filter(f => f.name.endsWith(".jpg")).map(f => "foto/" + f.name);
   const info = document.createElement("p");
   info.textContent = names.length ? "Tocca una foto per eliminarla" : "Non ci sono foto";
   box.replaceChildren(info);
   if (!names.length) return;
   const { data: links, error: err } = await bucket.createSignedUrls(names, 600);
-  if (err) return alert(err.message);
+  if (err) return avviso(err.message);
   links.forEach((l, i) => {
     const img = document.createElement("img");
     img.src = l.signedUrl; img.alt = "Foto " + (i + 1);
     img.onclick = async () => {
-      if (!confirm("Eliminare questa foto per tutti e due?")) return;
+      if (!await chiedi("Eliminare questa foto per tutti e due?")) return;
       const { error } = await bucket.remove([names[i]]);
-      if (error) return alert(error.message);
+      if (error) return avviso(error.message);
       gallery();
     };
     box.append(img);
@@ -191,3 +191,27 @@ $("go").onclick = async () => {
   if (error) $("msg").textContent = "Accesso non riuscito. Controlla email e password."; else start();
 };
 db.auth.getSession().then(({ data }) => { if (data.session) start(); });
+
+// messaggi dentro il sito
+function avviso(testo) {
+  document.querySelector(".avviso")?.remove();
+  const d = document.createElement("div");
+  d.className = "avviso"; d.setAttribute("role", "status"); d.textContent = "🎅 " + testo;
+  document.body.append(d);
+  setTimeout(() => d.remove(), 3500);
+}
+function chiedi(testo) {
+  return new Promise(ok => {
+    const d = document.createElement("dialog");
+    d.className = "domanda";
+    const p = document.createElement("p"); p.textContent = testo;
+    const riga = document.createElement("div"); riga.className = "riga";
+    for (const [nome, v] of [["Annulla", false], ["Sì", true]]) {
+      const b = document.createElement("button");
+      b.textContent = nome; b.onclick = () => { d.close(); d.remove(); ok(v); };
+      riga.append(b);
+    }
+    d.oncancel = () => { d.remove(); ok(false); };
+    d.append(p, riga); document.body.append(d); d.showModal();
+  });
+}

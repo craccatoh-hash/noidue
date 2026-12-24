@@ -41,3 +41,6 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff}
 #galleria img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}
 #galleria::before{display:none}
 #galleria p{grid-column:1/-1;margin:0;text-align:center}
+.avviso{position:fixed;z-index:9;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);max-width:420px;margin:auto;padding:14px 18px;border-radius:16px;background:var(--neve);color:var(--notte);border:3px solid var(--rosso);text-align:center}
+.domanda{width:min(320px,90vw);border:4px solid var(--rosso);border-radius:20px;background:var(--neve);color:var(--notte);text-align:center}
+.domanda::backdrop{background:#0009}
