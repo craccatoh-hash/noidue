@@ -29,6 +29,7 @@ input,button{font:inherit;padding:12px;border:2px solid #1d2a4d;border-radius:12
 <canvas id="foglio" width="1000" height="1000" hidden></canvas>
 <div id="tools" hidden>
   <input id="size" type="range" min="3" max="50" value="10" aria-label="Spessore">
+  <button id="send">Invia</button>
   <button id="clear">Cancella tutto</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -40,7 +41,10 @@ const KEY = "sb_publishable_VuKgHgMT-6_k4J8ZUlvCeA_q1EYRl7P";
 const db = supabase.createClient(URL_SB, KEY);
 const $ = id => document.getElementById(id);
 const cv = $("foglio"), ctx = cv.getContext("2d");
-let strokes = [], current = null, color = "#1d2a4d", timer;
+let strokes = [], current = null, color = "#1d2a4d", sending = false;
+let pending = []; // tratti non ancora inviati
+try { pending = JSON.parse(localStorage.getItem("bozza")) || []; } catch {}
+const keep = () => { try { localStorage.setItem("bozza", JSON.stringify(pending)); } catch {} };
 
 for (const c of ["#1d2a4d","#e5484d","#f5a524","#30a46c","#3b82f6","#e93d82","#ffffff"]) {
   const b = document.createElement("button");
@@ -60,6 +64,7 @@ function line(s) {
 function redraw() {
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1000, 1000);
   strokes.forEach(line);
+  pending.forEach(line);
   if (current) line(current);
 }
 async function load() {
@@ -73,30 +78,33 @@ async function load() {
   strokes = all; redraw();
 }
 // salva l'immagine che legge il widget
-function snapshot() {
-  clearTimeout(timer);
-  timer = setTimeout(() => cv.toBlob(async b => {
-    const { error } = await db.storage.from("foglio").upload("disegno.png", b, { upsert: true, contentType: "image/png", cacheControl: "0" });
-    if (error) console.error(error);
-  }, "image/png"), 800);
+async function snapshot() {
+  const b = await new Promise(r => cv.toBlob(r, "image/png"));
+  const { error } = await db.storage.from("foglio").upload("disegno.png", b, { upsert: true, contentType: "image/png", cacheControl: "0" });
+  if (error) alert("Immagine per il widget non salvata: " + error.message);
 }
 
 const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 1000 / r.width), Math.round((e.clientY - r.top) * 1000 / r.height)]; };
-cv.onpointerdown = e => { if (current) return; cv.setPointerCapture(e.pointerId); current = { id: e.pointerId, c: color, w: +$("size").value, p: [pos(e)] }; redraw(); };
+cv.onpointerdown = e => { if (current || sending) return; cv.setPointerCapture(e.pointerId); current = { id: e.pointerId, c: color, w: +$("size").value, p: [pos(e)] }; redraw(); };
 cv.onpointermove = e => { if (current?.id === e.pointerId) { current.p.push(pos(e)); redraw(); } };
-cv.onpointerup = cv.onpointercancel = async e => {
+cv.onpointerup = cv.onpointercancel = e => {
   if (current?.id !== e.pointerId) return;
   const { id, ...s } = current; current = null;
-  strokes.push(s); redraw();
-  const { error } = await db.from("strokes").insert({ data: s });
-  if (error) return alert("Tratto non salvato: " + error.message);
-  await load(); snapshot();
+  pending.push(s); keep(); redraw();
+};
+$("send").onclick = async () => {
+  if (sending || current || !pending.length) return;
+  sending = true; $("send").textContent = "Invio...";
+  const { error } = await db.from("strokes").insert(pending.map(s => ({ data: s })));
+  if (error) alert("Non inviato: " + error.message);
+  else { pending = []; keep(); await load(); await snapshot(); }
+  sending = false; $("send").textContent = "Invia";
 };
 $("clear").onclick = async () => {
-  if (!confirm("Cancellare il foglio per tutti e due?")) return;
+  if (sending || !confirm("Cancellare il foglio per tutti e due?")) return;
   const { error } = await db.from("strokes").delete().gt("id", 0);
   if (error) return alert(error.message);
-  await load(); snapshot();
+  pending = []; keep(); await load(); await snapshot();
 };
 
 let started = false;
