@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Noi due">
+<title>Noi due</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:#cfe0f5;color:#1d2a4d;font:17px ui-rounded,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+canvas{width:100%;max-width:600px;aspect-ratio:1;background:#fff;border-radius:6px;touch-action:none}
+input,button{font:inherit;padding:12px;border:2px solid #1d2a4d;border-radius:12px;background:#fff;color:inherit}
+#login{display:flex;flex-direction:column;gap:12px;width:min(320px,100%)}
+#tools{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.c{width:42px;height:42px;border-radius:50%}
+.c.on{outline:4px solid #1d2a4d;outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="login">
+  <input id="email" type="email" placeholder="Email">
+  <input id="pass" type="password" placeholder="Password">
+  <button id="go">Entra</button>
+  <div id="msg"></div>
+</div>
+<canvas id="foglio" width="1000" height="1000" hidden></canvas>
+<div id="tools" hidden>
+  <input id="size" type="range" min="3" max="50" value="10" aria-label="Spessore">
+  <button id="clear">Cancella tutto</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+// METTI QUI I TUOI DUE VALORI
+const URL_SB = "https://zuhbosluqpgudxjipwon.supabase.co";
+const KEY = "sb_publishable_VuKgHgMT-6_k4J8ZUlvCeA_q1EYRl7P";
+
+const db = supabase.createClient(URL_SB, KEY);
+const $ = id => document.getElementById(id);
+const cv = $("foglio"), ctx = cv.getContext("2d");
+let strokes = [], current = null, color = "#1d2a4d", timer;
+
+for (const c of ["#1d2a4d","#e5484d","#f5a524","#30a46c","#3b82f6","#e93d82","#ffffff"]) {
+  const b = document.createElement("button");
+  b.className = "c" + (c === color ? " on" : "");
+  b.style.background = c;
+  b.setAttribute("aria-label", c === "#ffffff" ? "Gomma" : "Colore " + c);
+  b.onclick = () => { color = c; document.querySelector(".c.on").classList.remove("on"); b.classList.add("on"); };
+  $("tools").prepend(b);
+}
+
+function line(s) {
+  ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(...s.p[0]);
+  for (const p of s.p) ctx.lineTo(...p);
+  ctx.stroke();
+}
+function redraw() {
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1000, 1000);
+  strokes.forEach(line);
+  if (current) line(current);
+}
+async function load() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("strokes").select("data").order("id").range(from, from + 999);
+    if (error) return alert("Non riesco a caricare il foglio: " + error.message);
+    all.push(...data.map(r => r.data));
+    if (data.length < 1000) break;
+  }
+  strokes = all; redraw();
+}
+// salva l'immagine che legge il widget
+function snapshot() {
+  clearTimeout(timer);
+  timer = setTimeout(() => cv.toBlob(async b => {
+    const { error } = await db.storage.from("foglio").upload("disegno.png", b, { upsert: true, contentType: "image/png", cacheControl: "0" });
+    if (error) console.error(error);
+  }, "image/png"), 800);
+}
+
+const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 1000 / r.width), Math.round((e.clientY - r.top) * 1000 / r.height)]; };
+cv.onpointerdown = e => { if (current) return; cv.setPointerCapture(e.pointerId); current = { id: e.pointerId, c: color, w: +$("size").value, p: [pos(e)] }; redraw(); };
+cv.onpointermove = e => { if (current?.id === e.pointerId) { current.p.push(pos(e)); redraw(); } };
+cv.onpointerup = cv.onpointercancel = async e => {
+  if (current?.id !== e.pointerId) return;
+  const { id, ...s } = current; current = null;
+  strokes.push(s); redraw();
+  const { error } = await db.from("strokes").insert({ data: s });
+  if (error) return alert("Tratto non salvato: " + error.message);
+  await load(); snapshot();
+};
+$("clear").onclick = async () => {
+  if (!confirm("Cancellare il foglio per tutti e due?")) return;
+  const { error } = await db.from("strokes").delete().gt("id", 0);
+  if (error) return alert(error.message);
+  await load(); snapshot();
+};
+
+let started = false;
+async function start() {
+  if (started) return; started = true;
+  $("login").hidden = true; cv.hidden = $("tools").hidden = false;
+  await load();
+  db.channel("foglio").on("postgres_changes", { event: "*", schema: "public", table: "strokes" }, load).subscribe();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+}
+$("go").onclick = async () => {
+  const { error } = await db.auth.signInWithPassword({ email: $("email").value, password: $("pass").value });
+  if (error) $("msg").textContent = "Accesso non riuscito. Controlla email e password."; else start();
+};
+db.auth.getSession().then(({ data }) => { if (data.session) start(); });
+</script>
+</body>
+</html>
