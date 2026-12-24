@@ -1,0 +1,30 @@
+:root{color-scheme:light;--notte:#101c3f;--rosso:#c8102e;--oro:#e8b84a;--neve:#fffaf0;--pino:#14563f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;color:var(--neve);font:600 17px Nunito,ui-rounded,sans-serif;
+  background:radial-gradient(120% 45% at 50% 108%,#eef4ff 0 45%,transparent 46%),linear-gradient(#0a1330,var(--notte) 55%,#243b73) fixed;
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 90px)}
+h1{margin:0;font:700 44px "Mountains of Christmas",serif;color:var(--oro)}
+.luci{display:flex;justify-content:space-between;width:100vw;border-top:2px solid #05401f}
+.luci i{width:12px;height:18px;border-radius:50%;background:var(--rosso);box-shadow:0 0 12px 3px currentColor;color:var(--rosso);animation:luce 2.4s ease-in-out infinite alternate}
+.luci i:nth-child(3n+2){background:var(--oro);color:var(--oro);animation-delay:.8s}
+.luci i:nth-child(3n){background:#3ecf8e;color:#3ecf8e;animation-delay:1.6s}
+@keyframes luce{to{opacity:.35}}
+#cornice{width:100%;max-width:520px;padding:10px;border-radius:22px;background:repeating-linear-gradient(45deg,var(--rosso) 0 14px,var(--neve) 14px 28px);box-shadow:0 14px 30px #0007}
+#cornice:has(canvas[hidden]){display:none}
+canvas{display:block;width:100%;aspect-ratio:1;background:#fff;border-radius:14px;touch-action:none}
+#login,#tools{display:flex;flex-direction:column;gap:12px;width:100%;max-width:520px}
+input,button{font:inherit;padding:13px 16px;border:0;border-radius:999px;background:var(--neve);color:var(--notte)}
+input[type=range]{padding:0;background:none;accent-color:var(--oro)}
+#go,#send{background:var(--rosso);color:#fff;font-weight:800;font-size:20px;box-shadow:0 4px 0 #7d0a1d}
+#go:active,#send:active{transform:translateY(3px);box-shadow:0 1px 0 #7d0a1d}
+.riga{display:flex;gap:10px}
+.riga button{flex:1;background:var(--pino);color:var(--neve)}
+#colori{display:flex;justify-content:space-between;padding-top:8px}
+.c{position:relative;width:40px;height:40px;padding:0;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff9 0 12%,transparent 30%),var(--c)}
+.c::before{content:"";position:absolute;top:-7px;left:14px;width:12px;height:9px;border-radius:3px 3px 0 0;background:var(--oro)}
+.c.on{outline:3px solid var(--oro);outline-offset:3px}
+button:focus-visible,input:focus-visible{outline:3px solid #fff}
+.neve{position:fixed;top:-20px;pointer-events:none;animation:cade linear infinite}
+@keyframes cade{to{transform:translateY(105vh) rotate(360deg)}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.neve{display:none}.luci i{animation:none}}
